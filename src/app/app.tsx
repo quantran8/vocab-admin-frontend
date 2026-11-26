@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AiReviewPage } from '@/features/ai-review/ai-review-page'
 import { AudioPage } from '@/features/audio/audio-page'
+import { ContentReportDetailPage, ContentReportsPage } from '@/features/content-reports/content-reports-page'
 import { LoginPage } from '@/features/auth/login-page'
 import { isContentRole, isFullAdmin, useSession, useSessionRestore } from '@/features/auth/use-session'
 import { CatalogPage, CollectionPage, TopicPage } from '@/features/catalog/catalog-pages'
@@ -30,6 +31,8 @@ const router = createBrowserRouter(
         { path: 'words/:id', element: <WordDetailPage /> },
         { path: 'ai-review', element: <AiReviewPage /> },
         { path: 'audio', element: <AudioPage /> },
+        { path: 'content-reports', element: <ContentReportsPage /> },
+        { path: 'content-reports/:id', element: <ContentReportDetailPage /> },
         { path: 'practice-items', element: <ItemsPage /> },
         { path: 'practice-items/new', element: <ItemNewPage /> },
         { path: 'practice-items/:id', element: <ItemDetailPage /> },

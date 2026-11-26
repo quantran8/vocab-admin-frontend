@@ -36,6 +36,10 @@ Vite chuyển tiếp `/api` sang `VITE_DEV_BACKEND` (mặc định `http://local
 
 IPA và audio thuộc về từng nghĩa (các nghĩa của cùng một từ có thể đọc khác nhau). Màn Âm thanh tạo audio hàng loạt qua `POST /admin/audio/generate` của backend: ElevenLabs đọc theo IPA, chọn được voice (mặc định là voice trong env backend), lưu trên Cloudflare R2, các nghĩa trùng IPA dùng chung một file. Chạy từng lượt tới khi hết phát âm thiếu audio; phát âm thiếu IPA phải thêm IPA trước. Trang chi tiết từ có nút nghe, tạo audio còn thiếu cho từ, và tạo lại audio cho từng phát âm. Tab Thiếu audio liệt kê phát âm chưa có audio. Tab Cần publish lại liệt kê nghĩa đang live còn phát audio cũ; publish lại ở đây chỉ thay IPA và audio trong bản live, không đẩy các chỉnh sửa khác chưa publish.
 
+## Báo lỗi nội dung
+
+Màn Báo lỗi nội dung (editor và admin) là hàng chờ báo cáo người học gửi từ thẻ học, bài luyện và chi tiết từ. Lọc theo trạng thái, lý do và nguồn; "Người báo" đếm số người học khác nhau đang báo cùng nội dung, lý do và locale. Trang chi tiết đặt bản người học đã thấy cạnh bản đang dùng (có thể đã sửa sau đó, không dùng làm bằng chứng). Đóng báo cáo (Đã xử lý hoặc Bỏ qua) cần ghi chú; mọi lần chuyển trạng thái đều được lưu kèm người thao tác. Báo cáo không tự sửa nội dung và không chấm lại điểm: sửa qua màn Từ vựng hoặc Bài luyện rồi publish như bình thường. Quy tắc đầy đủ ở `docs/content-reports.md` của backend.
+
 Quy tắc khoá và xoá nội dung nằm ở mục "Admin CRUD" trong `docs/DECISIONS.md` của backend.
 
 ## Deploy
