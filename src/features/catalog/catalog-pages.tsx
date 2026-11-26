@@ -29,12 +29,13 @@ const entrySchema = z.object({
 })
 const HEX = /^#[0-9a-fA-F]{6}$/
 const SF_SYMBOL = /^[a-z0-9]+(\.[a-z0-9]+)*$/
-const collectionSchema = entrySchema.extend({
-  color: z.string().trim().refine((v) => v === '' || HEX.test(v), 'Dùng dạng #RRGGBB').transform((v) => (v ? v.toUpperCase() : null)),
-})
+/** '' clears the colour (sent as null). */
+const colorField = z.string().trim().refine((v) => v === '' || HEX.test(v), 'Dùng dạng #RRGGBB').transform((v) => (v ? v.toUpperCase() : null))
+const collectionSchema = entrySchema.extend({ color: colorField })
 type CollectionEntry = z.output<typeof collectionSchema>
 const topicSchema = entrySchema.extend({
   iosIcon: z.string().trim().refine((v) => v === '' || SF_SYMBOL.test(v), 'Tên SF Symbol chỉ gồm chữ thường, số và dấu chấm').transform((v) => v || null),
+  color: colorField,
 })
 type TopicEntry = z.output<typeof topicSchema>
 // The iOS app's collection mark colours (DesignSystem/Tokens/Colors.swift).
@@ -43,6 +44,14 @@ const APP_COLORS = [
   { value: '#F0458A', label: 'Hồng (IELTS)' },
   { value: '#14B8A6', label: 'Xanh ngọc (Business)' },
   { value: '#FF8A1F', label: 'Cam (TOEIC)' },
+]
+// Topic colours: distinct, no purple (purple is Premium's in the apps). Same set as the backend seed.
+const TOPIC_COLORS = [
+  { value: '#2F9BF4', label: 'Xanh dương' }, { value: '#F2994A', label: 'Cam' }, { value: '#27AE60', label: 'Xanh lá' },
+  { value: '#EB5757', label: 'Đỏ' }, { value: '#F2C94C', label: 'Vàng' }, { value: '#14B8A6', label: 'Xanh ngọc' },
+  { value: '#E8618C', label: 'Hồng' }, { value: '#8D6E63', label: 'Nâu' }, { value: '#1E3A8A', label: 'Xanh navy' },
+  { value: '#84CC16', label: 'Xanh chanh' }, { value: '#607D8B', label: 'Xám xanh' }, { value: '#B45309', label: 'Hổ phách' },
+  { value: '#0891B2', label: 'Xanh cyan' },
 ]
 const localeSchema = z.object({ locale: z.string({ error: 'Chọn locale' }).min(1, 'Chọn locale'), title: z.string().trim().min(1, 'Nhập tiêu đề'), description: z.string() })
 type LocaleValues = z.infer<typeof localeSchema>
@@ -67,6 +76,7 @@ interface TopicRow {
   title: string
   status: string
   iosIcon: string | null
+  color?: string | null
   meaningCount: number
   locales: string[]
 }
@@ -86,6 +96,7 @@ interface TopicDetail {
   title: string
   status: string
   iosIcon: string | null
+  color?: string | null
   localizations: Localization[]
 }
 interface TopicMeaning {
@@ -113,10 +124,14 @@ function useCollectionFields() {
 }
 
 function useTopicFields() {
-  return [...useEntryFields(), { name: 'iosIcon', label: 'Icon iOS', hint: 'Tên SF Symbol, ví dụ airplane.departure (tra trong app SF Symbols của Apple). Bỏ trống hoặc sai tên thì app dùng icon mặc định.' }]
+  return [
+    ...useEntryFields(),
+    { name: 'iosIcon', label: 'Icon iOS', hint: 'Tên SF Symbol, ví dụ airplane.departure (tra trong app SF Symbols của Apple). Bỏ trống hoặc sai tên thì app dùng icon mặc định.' },
+    { name: 'color', label: 'Màu', type: 'color' as const, presets: TOPIC_COLORS, hint: 'Màu của topic trong biểu đồ "Từ mới theo chủ đề" trên app. Bỏ trống thì app dùng màu xám.' },
+  ]
 }
 
-function ColorDot({ color }: { color: string | null }) {
+function ColorDot({ color }: { color: string | null | undefined }) {
   if (!color) return <span className="text-muted-foreground">—</span>
   return <span className="inline-flex items-center gap-1.5 font-mono text-xs"><span className="size-3 rounded-full" style={{ backgroundColor: color }} />{color}</span>
 }
@@ -249,6 +264,7 @@ export function CollectionPage() {
     { id: 'title', header: 'Topic', cell: (t) => <Link className="font-medium underline-offset-4 hover:underline" to={`/catalog/topics/${t.id}`}>{t.title}</Link> },
     { id: 'slug', header: 'Slug', cell: (t) => t.slug },
     { id: 'status', header: 'Trạng thái', cell: (t) => <StatusBadge status={t.status} /> },
+    { id: 'color', header: 'Màu', cell: (t) => <ColorDot color={t.color} /> },
     { id: 'iosIcon', header: 'Icon iOS', cell: (t) => t.iosIcon ? <span className="font-mono text-xs">{t.iosIcon}</span> : <span className="text-muted-foreground">—</span> },
     { id: 'meanings', header: 'Nghĩa', cell: (t) => t.meaningCount },
     { id: 'locales', header: 'Bản dịch', cell: (t) => <div className="flex flex-wrap gap-1">{t.locales.map((l) => <Badge key={l} variant="outline">{l}</Badge>)}</div> },
@@ -288,7 +304,7 @@ export function CollectionPage() {
               title="Tạo topic"
               schema={topicSchema}
               fields={topicFields}
-              defaultValues={{ slug: '', title: '', status: 'draft', iosIcon: '' }}
+              defaultValues={{ slug: '', title: '', status: 'draft', iosIcon: '', color: '' }}
               onSubmit={(values) => createTopic.mutateAsync(values)}
             />
           </CardHeader>
@@ -344,7 +360,7 @@ export function TopicPage() {
     <>
       <PageHeader
         title={data.title}
-        description={<span className="inline-flex items-center gap-2">{data.slug} <StatusBadge status={data.status} />{data.iosIcon && <span className="font-mono text-xs">{data.iosIcon}</span>}</span>}
+        description={<span className="inline-flex items-center gap-2">{data.slug} <StatusBadge status={data.status} />{data.iosIcon && <span className="font-mono text-xs">{data.iosIcon}</span>} <ColorDot color={data.color} /></span>}
         back={`/catalog/collections/${data.collectionId}`}
         actions={
           <>
@@ -354,7 +370,7 @@ export function TopicPage() {
               title="Sửa topic"
               schema={topicSchema}
               fields={fields}
-              defaultValues={{ slug: data.slug, title: data.title, status: data.status, iosIcon: data.iosIcon ?? '' }}
+              defaultValues={{ slug: data.slug, title: data.title, status: data.status, iosIcon: data.iosIcon ?? '', color: data.color ?? '' }}
               onSubmit={(values) => patch.mutateAsync(values)}
             />
             {data.status === 'draft' && (
