@@ -85,7 +85,7 @@ export function ItemsPage() {
       <QueryState isLoading={isLoading} error={error} onRetry={() => void refetch()} />
       {data && (
         <>
-          <DataTable columns={columns} rows={data.items} rowKey={(i) => i.id} empty="Không có bài luyện nào." />
+          <DataTable columns={columns} rows={data.items} rowKey={(i) => i.id} rowHref={(i) => `/practice-items/${i.id}`} empty="Không có bài luyện nào." />
           <Pagination total={data.total} limit={LIMIT} offset={offset} onChange={setOffset} />
         </>
       )}

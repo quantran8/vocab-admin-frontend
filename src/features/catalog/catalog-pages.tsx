@@ -236,7 +236,7 @@ export function CatalogPage() {
       <QueryState isLoading={isLoading} error={error} onRetry={() => void refetch()} />
       {data && (
         <>
-          <DataTable columns={columns} rows={data.items} rowKey={(c) => c.id} empty="Chưa có collection nào." />
+          <DataTable columns={columns} rows={data.items} rowKey={(c) => c.id} rowHref={(c) => `/catalog/collections/${c.id}`} empty="Chưa có collection nào." />
           <Pagination total={data.total} limit={LIMIT} offset={offset} onChange={setOffset} />
         </>
       )}
@@ -308,7 +308,7 @@ export function CollectionPage() {
               onSubmit={(values) => createTopic.mutateAsync(values)}
             />
           </CardHeader>
-          <CardContent><DataTable columns={columns} rows={data.topics} rowKey={(t) => t.id} empty="Chưa có topic nào." /></CardContent>
+          <CardContent><DataTable columns={columns} rows={data.topics} rowKey={(t) => t.id} rowHref={(t) => `/catalog/topics/${t.id}`} empty="Chưa có topic nào." /></CardContent>
         </Card>
       </div>
     </>

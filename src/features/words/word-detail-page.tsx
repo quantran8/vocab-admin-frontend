@@ -1,6 +1,6 @@
-import { AudioLines, History, Pencil, Play, Plus, Trash2 } from 'lucide-react'
+import { AudioLines, History, Pencil, Play, Plus, Trash2, Upload } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -18,9 +18,9 @@ import { api } from '@/lib/api'
 import { formatDate } from '@/lib/labels'
 import { useApiMutation } from '@/lib/query'
 import { useMeta } from '@/lib/use-meta'
-import { AUDIO_KEY, generateAudio, playAudio, refreshPublications, type GenerateBody, type GenerateResult, type PublicationKey } from '../audio/audio-api'
+import { AUDIO_KEY, generateAudio, MAX_UPLOAD_BYTES, playAudio, refreshPublications, uploadAudioFile, type GenerateBody, type GenerateResult, type PublicationKey } from '../audio/audio-api'
 import { MeaningLocaleEditor } from './meaning-locale-editor'
-import { highlightedText, locateTarget, type ExampleDetail, type MeaningDetail, type PublicationRevision, type TypeDetail, type WordDetail } from './words-api'
+import { highlightedText, locateTarget, type ExampleDetail, type MeaningDetail, type PronunciationDetail, type PublicationRevision, type TypeDetail, type WordDetail } from './words-api'
 
 const emptyToNull = (text: string) => text.trim() || null
 
@@ -38,25 +38,75 @@ const livePublications = (meanings: MeaningDetail[]): PublicationKey[] =>
   meanings.flatMap((m) => m.publications.filter((p) => !p.recalledAt).map((p) => ({ meaningId: m.id, locale: p.locale })))
 
 /** Live snapshots keep their old audio, so offer to republish just the audio right away. */
-function useGenerateAudio(wordKey: readonly unknown[], live: PublicationKey[]) {
+function useAudioSuccessToast(wordKey: readonly unknown[], live: PublicationKey[]) {
   const republish = useApiMutation({
     mutationFn: () => refreshPublications(live),
     invalidate: [wordKey, AUDIO_KEY],
     success: 'Đã publish lại audio cho các nghĩa đang live',
   })
+  return (message: string) => toast.success(message, live.length > 0
+    ? { description: 'Bản live vẫn phát audio cũ cho tới khi publish lại.', action: { label: 'Publish lại audio', onClick: () => republish.mutate() }, duration: 10_000 }
+    : undefined)
+}
+
+function useGenerateAudio(wordKey: readonly unknown[], live: PublicationKey[]) {
+  const notify = useAudioSuccessToast(wordKey, live)
   return useApiMutation<GenerateBody, GenerateResult>({
     mutationFn: generateAudio,
     invalidate: [wordKey, AUDIO_KEY],
     onSuccess: ({ generated, failed }) => {
       if (generated.length === 0 && failed.length === 0) return void toast.info('Không có phát âm nào cần tạo audio.')
-      if (generated.length > 0) {
-        toast.success(`Đã tạo ${generated.length} audio`, live.length > 0
-          ? { description: 'Bản live vẫn phát audio cũ cho tới khi publish lại.', action: { label: 'Publish lại audio', onClick: () => republish.mutate() }, duration: 10_000 }
-          : undefined)
-      }
+      if (generated.length > 0) notify(`Đã tạo ${generated.length} audio`)
       if (failed.length > 0) toast.error(`${failed.length} audio bị lỗi`, { description: failed[0].message })
     },
   })
+}
+
+/** One row per sound; `ids` holds the matching pronunciation of every meaning it stands for. */
+interface SoundRow {
+  key: string
+  accentLocale: string
+  ipa: string | null
+  audioAssetKey: string | null
+  ids: string[]
+}
+
+const byAccent = (list: PronunciationDetail[]) =>
+  [...list].sort((a, b) => a.accentLocale.localeCompare(b.accentLocale) || (a.ipa ?? '').localeCompare(b.ipa ?? '') || (a.audioAssetKey ?? '').localeCompare(b.audioAssetKey ?? ''))
+const soundOf = (m: MeaningDetail) => byAccent(m.pronunciations).map((p) => [p.accentLocale, p.ipa, p.audioAssetKey].join('|')).join('\n')
+
+/** Every meaning has the same accents, IPA and audio, so one section can edit them all. */
+function sharesSound(meanings: MeaningDetail[]) {
+  if (meanings.length < 2 || meanings[0].pronunciations.length === 0) return false
+  const first = soundOf(meanings[0])
+  return meanings.every((m) => soundOf(m) === first)
+}
+
+function soundRows(meanings: MeaningDetail[]): SoundRow[] {
+  const sorted = meanings.map((m) => byAccent(m.pronunciations))
+  return sorted[0].map((p, i) => ({ key: p.id, accentLocale: p.accentLocale, ipa: p.ipa, audioAssetKey: p.audioAssetKey, ids: sorted.map((list) => list[i].id) }))
+}
+
+function UploadAudioButton({ disabled, onFile }: { disabled: boolean; onFile: (file: File) => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <>
+      <Button variant="ghost" size="icon" aria-label="Upload audio" disabled={disabled} onClick={() => input.current?.click()}><Upload /></Button>
+      <input
+        ref={input}
+        type="file"
+        accept="audio/*"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (!file) return
+          if (file.size > MAX_UPLOAD_BYTES) return void toast.error('File quá lớn', { description: 'Tối đa 5 MB.' })
+          onFile(file)
+        }}
+      />
+    </>
+  )
 }
 
 function PublicationHistory({ meaningId }: { meaningId: string }) {
@@ -149,48 +199,68 @@ function ExamplesSection({ meaning, wordKey }: { meaning: MeaningDetail; wordKey
 }
 
 /** IPA and audio belong to the meaning: senses of one spelling can sound different. */
-function PronunciationsSection({ meaning, wordKey }: { meaning: MeaningDetail; wordKey: readonly unknown[] }) {
+function PronunciationsSection({ meanings, wordKey, title = 'Phát âm', actions }: { meanings: MeaningDetail[]; wordKey: readonly unknown[]; title?: string; actions?: ReactNode }) {
   const meta = useMeta()
   const invalidate = [wordKey, ['words']]
-  const published = meaning.publications.length > 0
-  const voice = useGenerateAudio(wordKey, livePublications([meaning]))
-  const remove = useApiMutation<string>({ mutationFn: (id) => api(`/admin/pronunciations/${id}`, { method: 'DELETE' }), invalidate, success: 'Đã xoá phát âm' })
+  const shared = meanings.length > 1
+  const published = meanings.some((m) => m.publications.length > 0)
+  const live = livePublications(meanings)
+  const voice = useGenerateAudio(wordKey, live)
+  const notify = useAudioSuccessToast(wordKey, live)
+  const patchAll = (ids: string[], body: object) => Promise.all(ids.map((id) => api(`/admin/pronunciations/${id}`, { method: 'PATCH', body })))
+  const remove = useApiMutation<string[]>({
+    mutationFn: (ids) => Promise.all(ids.map((id) => api(`/admin/pronunciations/${id}`, { method: 'DELETE' }))),
+    invalidate,
+    success: 'Đã xoá phát âm',
+  })
+  const upload = useApiMutation<{ ids: string[]; file: File }>({
+    mutationFn: async ({ ids, file }) => patchAll(ids, { audioAssetKey: (await uploadAudioFile(file)).url }),
+    invalidate: [...invalidate, AUDIO_KEY],
+    onSuccess: () => notify('Đã upload audio'),
+  })
   const toBody = ({ accentLocale, ipa, audioAssetKey }: z.infer<typeof pronunciationSchema>) => ({ accentLocale, ipa: emptyToNull(ipa), audioAssetKey: emptyToNull(audioAssetKey) })
-  const save = useApiMutation<{ id?: string; values: z.infer<typeof pronunciationSchema> }>({
-    mutationFn: ({ id, values }) => {
-      if (id) return api(`/admin/pronunciations/${id}`, { method: 'PATCH', body: toBody(values) })
+  const save = useApiMutation<{ ids?: string[]; values: z.infer<typeof pronunciationSchema> }>({
+    mutationFn: async ({ ids, values }) => {
+      if (ids) return patchAll(ids, toBody(values))
       const { ipa, audioAssetKey } = toBody(values)
-      return api(`/admin/meanings/${meaning.id}/pronunciations`, {
-        method: 'POST',
-        body: { accentLocale: values.accentLocale, ...(ipa && { ipa }), ...(audioAssetKey && { audioAssetKey }) },
-      })
+      const body = { accentLocale: values.accentLocale, ...(ipa && { ipa }), ...(audioAssetKey && { audioAssetKey }) }
+      return Promise.all(meanings.map((m) => api(`/admin/meanings/${m.id}/pronunciations`, { method: 'POST', body })))
     },
     invalidate,
     success: 'Đã lưu phát âm',
     silent: true,
   })
+  const rows: SoundRow[] = shared
+    ? soundRows(meanings)
+    : meanings[0].pronunciations.map((p) => ({ key: p.id, accentLocale: p.accentLocale, ipa: p.ipa, audioAssetKey: p.audioAssetKey, ids: [p.id] }))
+  const scope = shared ? ` cho cả ${meanings.length} nghĩa` : ''
   return (
     <section className="grid gap-2">
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-medium">Phát âm</p>
-        <FormDialog
-          trigger={<Button variant="outline" size="sm" />}
-          triggerLabel={<><Plus /> Thêm phát âm</>}
-          title="Thêm phát âm"
-          schema={pronunciationSchema}
-          fields={PRONUNCIATION_FIELDS}
-          defaultValues={{ accentLocale: meta.audioAccent ?? 'en-US', ipa: '', audioAssetKey: '' }}
-          onSubmit={(values) => save.mutateAsync({ values })}
-        />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-medium">{title}</p>
+        <div className="flex flex-wrap gap-1">
+          {actions}
+          <FormDialog
+            trigger={<Button variant="outline" size="sm" />}
+            triggerLabel={<><Plus /> Thêm phát âm</>}
+            title={`Thêm phát âm${scope}`}
+            schema={pronunciationSchema}
+            fields={PRONUNCIATION_FIELDS}
+            defaultValues={{ accentLocale: meta.audioAccent ?? 'en-US', ipa: '', audioAssetKey: '' }}
+            onSubmit={(values) => save.mutateAsync({ values })}
+          />
+        </div>
       </div>
-      {meaning.pronunciations.length === 0 && <EmptyState>Chưa có phát âm. Cần có IPA để publish và để tạo audio.</EmptyState>}
-      {meaning.pronunciations.map((p) => (
-        <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm">
+      {shared && <p className="text-xs text-muted-foreground">Mọi nghĩa của từ đang có cùng IPA và audio; thay đổi ở đây áp dụng cho cả {meanings.length} nghĩa.</p>}
+      {rows.length === 0 && <EmptyState>Chưa có phát âm. Cần có IPA để publish và để tạo audio.</EmptyState>}
+      {rows.map((p) => (
+        <div key={p.key} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm">
           <span>{p.accentLocale} · {p.ipa ?? <span className="text-destructive">Thiếu IPA</span>}{p.audioAssetKey && ' · có âm thanh'}</span>
           <div className="flex gap-1">
             {p.audioAssetKey && (
               <Button variant="ghost" size="icon" aria-label={`Nghe ${p.accentLocale}`} onClick={() => playAudio(p.audioAssetKey!)}><Play /></Button>
             )}
+            <UploadAudioButton disabled={upload.isPending} onFile={(file) => upload.mutate({ ids: p.ids, file })} />
             {p.accentLocale === meta.audioAccent && p.ipa && (
               <ConfirmAction
                 variant="ghost"
@@ -200,20 +270,20 @@ function PronunciationsSection({ meaning, wordKey }: { meaning: MeaningDetail; w
                 title={p.audioAssetKey ? 'Tạo lại audio?' : 'Tạo audio?'}
                 description={`ElevenLabs đọc theo IPA ${p.ipa}. ${p.audioAssetKey ? 'Audio hiện tại sẽ bị thay. ' : ''}Việc này tốn credit.`}
                 confirmLabel="Tạo"
-                onConfirm={() => voice.mutate({ pronunciationIds: [p.id], overwrite: true })}
+                onConfirm={() => voice.mutate({ pronunciationIds: p.ids, overwrite: true })}
               />
             )}
             <FormDialog
               trigger={<Button variant="ghost" size="icon" aria-label="Sửa phát âm" />}
               triggerLabel={<Pencil />}
-              title="Sửa phát âm"
+              title={`Sửa phát âm${scope}`}
               schema={pronunciationSchema}
               fields={PRONUNCIATION_FIELDS}
               defaultValues={{ accentLocale: p.accentLocale, ipa: p.ipa ?? '', audioAssetKey: p.audioAssetKey ?? '' }}
-              onSubmit={(values) => save.mutateAsync({ id: p.id, values })}
+              onSubmit={(values) => save.mutateAsync({ ids: p.ids, values })}
             />
             {!published && (
-              <ConfirmAction variant="ghost" size="icon" ariaLabel="Xoá phát âm" label={<Trash2 />} title="Xoá phát âm?" description="Phát âm này sẽ bị xoá." confirmLabel="Xoá" onConfirm={() => remove.mutate(p.id)} />
+              <ConfirmAction variant="ghost" size="icon" ariaLabel="Xoá phát âm" label={<Trash2 />} title="Xoá phát âm?" description={`Phát âm này sẽ bị xoá${scope}.`} confirmLabel="Xoá" onConfirm={() => remove.mutate(p.ids)} />
             )}
           </div>
         </div>
@@ -222,7 +292,8 @@ function PronunciationsSection({ meaning, wordKey }: { meaning: MeaningDetail; w
   )
 }
 
-function MeaningCard({ meaning, index, wordKey }: { meaning: MeaningDetail; index: number; wordKey: readonly unknown[] }) {
+function MeaningCard({ meaning, index, wordKey, sharedSound }: { meaning: MeaningDetail; index: number; wordKey: readonly unknown[]; sharedSound: boolean }) {
+  const [ownSound, setOwnSound] = useState(false)
   const meta = useMeta()
   const invalidate = [wordKey, ['words']]
   const patch = useApiMutation<z.infer<typeof meaningSchema>>({
@@ -260,7 +331,14 @@ function MeaningCard({ meaning, index, wordKey }: { meaning: MeaningDetail; inde
         </div>
       </div>
       {meaning.coreDefinition && <p className="text-sm text-muted-foreground">{meaning.coreDefinition}</p>}
-      <PronunciationsSection meaning={meaning} wordKey={wordKey} />
+      {sharedSound && !ownSound ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span><span className="font-medium">Phát âm</span> <span className="text-muted-foreground">· dùng chung với các nghĩa khác</span></span>
+          <Button variant="ghost" size="sm" onClick={() => setOwnSound(true)}><Pencil /> Sửa riêng</Button>
+        </div>
+      ) : (
+        <PronunciationsSection meanings={[meaning]} wordKey={wordKey} />
+      )}
       <ExamplesSection meaning={meaning} wordKey={wordKey} />
       <Separator />
       <Tabs defaultValue={meta.locales[0] ?? 'vi-VN'}>
@@ -277,7 +355,7 @@ function MeaningCard({ meaning, index, wordKey }: { meaning: MeaningDetail; inde
   )
 }
 
-function TypeCard({ type, wordKey }: { type: TypeDetail; wordKey: readonly unknown[] }) {
+function TypeCard({ type, wordKey, sharedSound }: { type: TypeDetail; wordKey: readonly unknown[]; sharedSound: boolean }) {
   const meta = useMeta()
   const invalidate = [wordKey, ['words']]
   const hasPublication = type.meanings.some((m) => m.publications.length > 0)
@@ -322,7 +400,7 @@ function TypeCard({ type, wordKey }: { type: TypeDetail; wordKey: readonly unkno
             />
           </div>
           {type.meanings.length === 0 && <EmptyState>Chưa có nghĩa dùng chung.</EmptyState>}
-          {type.meanings.map((meaning, index) => <MeaningCard key={meaning.id} meaning={meaning} index={index} wordKey={wordKey} />)}
+          {type.meanings.map((meaning, index) => <MeaningCard key={meaning.id} meaning={meaning} index={index} wordKey={wordKey} sharedSound={sharedSound} />)}
         </section>
       </CardContent>
     </Card>
@@ -348,7 +426,8 @@ export function WordDetailPage() {
     success: 'Đã xoá từ',
     onSuccess: () => navigate('/words'),
   })
-  const voice = useGenerateAudio(wordKey, livePublications(word?.types.flatMap((t) => t.meanings) ?? []))
+  const meanings = word?.types.flatMap((t) => t.meanings) ?? []
+  const voice = useGenerateAudio(wordKey, livePublications(meanings))
   const addType = useApiMutation<z.infer<typeof typeSchema>>({
     mutationFn: (body) => api(`/admin/words/${id}/types`, { method: 'POST', body }),
     invalidate,
@@ -358,6 +437,7 @@ export function WordDetailPage() {
 
   if (!word) return <QueryState isLoading={isLoading} error={error} onRetry={() => void refetch()} />
   const usedPos = word.types.map((t) => t.partOfSpeech)
+  const sharedSound = sharesSound(meanings)
   const missingAudio = word.types.some((t) => t.meanings.some((m) => m.pronunciations.some((p) => p.accentLocale === meta.audioAccent && p.ipa && !p.audioAssetKey)))
   return (
     <>
@@ -405,7 +485,18 @@ export function WordDetailPage() {
         </p>
       )}
       <div className="grid gap-6">
-        {word.types.map((type) => <TypeCard key={type.id} type={type} wordKey={wordKey} />)}
+        {sharedSound && (
+          <Card>
+            <CardContent>
+              <PronunciationsSection
+                meanings={meanings}
+                wordKey={wordKey}
+                title="Phát âm chung"
+              />
+            </CardContent>
+          </Card>
+        )}
+        {word.types.map((type) => <TypeCard key={type.id} type={type} wordKey={wordKey} sharedSound={sharedSound} />)}
       </div>
     </>
   )

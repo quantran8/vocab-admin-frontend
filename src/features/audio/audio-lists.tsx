@@ -79,7 +79,7 @@ export function MissingAudioList({ voiceId }: { voiceId?: string }) {
       <QueryState isLoading={isLoading} error={error} onRetry={() => void refetch()} />
       {data && (
         <>
-          <DataTable columns={columns} rows={data.items} rowKey={(m) => m.pronunciationId} empty="Mọi phát âm đều đã có audio." />
+          <DataTable columns={columns} rows={data.items} rowKey={(m) => m.pronunciationId} rowHref={(m) => `/words/${m.wordId}`} empty="Mọi phát âm đều đã có audio." />
           <Pagination total={data.total} limit={LIMIT} offset={offset} onChange={setOffset} />
         </>
       )}
@@ -151,7 +151,7 @@ export function StalePublicationsList() {
       <QueryState isLoading={isLoading} error={error} onRetry={() => void refetch()} />
       {data && (
         <>
-          <DataTable columns={columns} rows={data.items} rowKey={(s) => `${s.meaningId}:${s.locale}`} empty="Mọi nghĩa đang live đều đã có audio mới nhất." />
+          <DataTable columns={columns} rows={data.items} rowKey={(s) => `${s.meaningId}:${s.locale}`} rowHref={(s) => `/words/${s.wordId}`} empty="Mọi nghĩa đang live đều đã có audio mới nhất." />
           <Pagination total={data.total} limit={LIMIT} offset={offset} onChange={setOffset} />
         </>
       )}
