@@ -37,6 +37,9 @@ const DETAILS: Record<string, string> = {
   'ElevenLabs is not configured': 'Backend chưa cấu hình ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID hoặc ELEVENLABS_MODEL_ID.',
   'Audio storage is not configured': 'Backend chưa cấu hình Cloudflare R2 (R2_*).',
   'Use pronunciationIds or wordIds, not both': 'Chỉ chọn theo phát âm hoặc theo từ, không chọn cả hai.',
+  'The reporter already has an open report on this content': 'Người học đã có báo cáo khác đang mở cho nội dung này.',
+  'The report was changed by someone else; reload it': 'Báo cáo vừa được người khác cập nhật. Hãy tải lại.',
+  'A resolution note is required': 'Cần ghi chú cách xử lý khi đóng báo cáo.',
 }
 
 export function describeError(error: unknown): { title: string; detail?: string } {
