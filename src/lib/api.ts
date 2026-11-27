@@ -142,6 +142,8 @@ function buildUrl(path: string, query?: Record<string, QueryValue>) {
 async function send(path: string, { method = 'GET', body, query }: RequestOptions) {
   const headers: Record<string, string> = {}
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`
+  // FormData sets its own multipart boundary header.
+  if (body instanceof FormData) return fetch(buildUrl(path, query), { method, headers, body })
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   return fetch(buildUrl(path, query), { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
 }

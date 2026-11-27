@@ -178,7 +178,7 @@ export function AudioPage() {
           {failed.length > 0 && (
             <section className="mb-6 grid gap-2">
               <h2 className="font-medium text-destructive">Lỗi ({failed.length})</h2>
-              <DataTable columns={FAILED_COLUMNS} rows={failed} rowKey={(f) => f.pronunciationId} />
+              <DataTable columns={FAILED_COLUMNS} rows={failed} rowKey={(f) => f.pronunciationId} rowHref={(f) => `/words/${f.wordId}`} />
             </section>
           )}
           <section className="grid gap-2">

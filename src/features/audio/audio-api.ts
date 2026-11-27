@@ -4,6 +4,7 @@ import { api } from '@/lib/api'
 export const AUDIO_KEY = ['audio'] as const
 export const AUDIO_STATUS_KEY = ['audio', 'status'] as const
 export const MAX_BATCH = 50
+export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 export const DEFAULT_BATCH = 20
 
 export interface Voice {
@@ -101,6 +102,13 @@ export const refreshPublications = (publications?: PublicationKey[]) =>
   api<RefreshResult>('/admin/audio/stale-publications/refresh', { method: 'POST', body: publications ? { publications } : {} })
 
 export const generateAudio = (body: GenerateBody) => api<GenerateResult>('/admin/audio/generate', { method: 'POST', body })
+
+/** Only stores the file; the caller PATCHes the returned URL into the pronunciations. */
+export function uploadAudioFile(file: File) {
+  const form = new FormData()
+  form.append('audio', file)
+  return api<{ url: string }>('/admin/audio/upload', { method: 'POST', body: form })
+}
 
 export function playAudio(url: string) {
   // Autoplay rules can refuse; the click itself is the user gesture, so this rarely fails.

@@ -61,7 +61,7 @@ export function WordsPage() {
       <QueryState isLoading={isLoading} error={error} onRetry={() => void refetch()} />
       {data && (
         <>
-          <DataTable columns={columns} rows={data.items} rowKey={(w) => w.id} empty="Không tìm thấy từ nào." />
+          <DataTable columns={columns} rows={data.items} rowKey={(w) => w.id} rowHref={(w) => `/words/${w.id}`} empty="Không tìm thấy từ nào." />
           <Pagination total={data.total} limit={LIMIT} offset={offset} onChange={setOffset} />
         </>
       )}

@@ -69,7 +69,7 @@ export function ContentReportsPage() {
       <QueryState isLoading={isLoading} error={error} onRetry={() => void refetch()} />
       {data && (
         <>
-          <DataTable columns={columns} rows={data.items} rowKey={(r) => r.id} empty="Không có báo cáo nào." />
+          <DataTable columns={columns} rows={data.items} rowKey={(r) => r.id} rowHref={(r) => `/content-reports/${r.id}`} empty="Không có báo cáo nào." />
           <Pagination total={data.total} limit={LIMIT} offset={offset} onChange={setOffset} />
         </>
       )}
