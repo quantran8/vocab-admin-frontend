@@ -64,15 +64,9 @@ export function releaseStatus(set: Pick<PuzzleSet, 'releasedOn'>, today = utcTod
   return set.releasedOn <= today ? { key: 'released', label: 'Đã ra mắt' } as const : { key: 'scheduled', label: `Hẹn ${set.releasedOn}` } as const
 }
 
-/** "3, 2, 4, 0, 1" into numbers; null when anything is not a whole number. */
-export function parseOrder(text: string): number[] | null {
-  const parts = text.split(/[\s,]+/).filter(Boolean)
-  return parts.every((p) => /^\d+$/.test(p)) ? parts.map(Number) : null
-}
-
 /** Every piece once, from 0; the message to show otherwise. */
-export function orderProblem(order: number[] | null, pieces: number) {
-  if (!order) return 'Chỉ gồm số, cách nhau bởi dấu phẩy.'
+export function orderProblem(order: number[], pieces: number) {
+  if (order.length < pieces) return `Mới chọn ${order.length}/${pieces} mảnh.`
   const sorted = order.toSorted((a, b) => a - b)
   return sorted.length === pieces && sorted.every((p, i) => p === i) ? null : `Phải có đủ các mảnh 0–${pieces - 1}, mỗi mảnh một lần.`
 }
@@ -92,4 +86,14 @@ export function imageDimensions(file: File): Promise<{ width: number; height: nu
     }
     image.src = url
   })
+}
+
+export const ACCEPTED_IMAGES = ['image/jpeg', 'image/png']
+
+/** What is wrong with a picture file, or null when the apps can use it. */
+export async function imageProblem(file: File): Promise<string | null> {
+  const size = ACCEPTED_IMAGES.includes(file.type) ? await imageDimensions(file) : null
+  if (size && size.width === size.height && size.width >= MIN_IMAGE_PX) return null
+  const got = size ? ` Ảnh này ${size.width}×${size.height}.` : ''
+  return `Cần ảnh vuông JPEG hoặc PNG, ít nhất ${MIN_IMAGE_PX} px.${got}`
 }

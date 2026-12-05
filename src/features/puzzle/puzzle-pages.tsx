@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ImageUp, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -18,12 +18,12 @@ import { Label } from '@/components/ui/label'
 import { describeError } from '@/lib/errors'
 import { useApiMutation } from '@/lib/query'
 import {
-  createSet, deletePicture, deleteSet, getSet, imageDimensions, LANGUAGES, listSets, MIN_IMAGE_PX, orderProblem, parseOrder, PIECE_COUNTS, PUZZLE_SETS_KEY,
+  ACCEPTED_IMAGES, createSet, deletePicture, deleteSet, getSet, imageProblem, LANGUAGES, listSets, MIN_IMAGE_PX, orderProblem, PIECE_COUNTS, PUZZLE_SETS_KEY,
   putPicture, releaseSet, releaseStatus, uploadImage, utcToday, type Names, type PuzzlePicture, type PuzzleSet,
 } from './puzzle-api'
+import { ImageDropzone, TrayOrderPicker } from './puzzle-picture-fields'
 
 const STATUS_VARIANT = { draft: 'outline', scheduled: 'secondary', released: 'default' } as const
-const ACCEPTED_IMAGES = 'image/jpeg,image/png'
 /** Sets are named after their year; next year's is the one usually being prepared. */
 const NEXT_YEAR = String(new Date().getUTCFullYear() + 1)
 
@@ -212,10 +212,9 @@ function PictureCard({ setId, picture: p, isReleased, onEdit, onDelete }: {
 
   async function pick(file: File | undefined) {
     if (!file) return
-    const size = await imageDimensions(file)
-    if (!size || size.width !== size.height || size.width < MIN_IMAGE_PX) {
-      const got = size ? ` Ảnh này ${size.width}×${size.height}.` : ''
-      toast.error('Ảnh chưa đạt', { description: `Cần ảnh vuông JPEG hoặc PNG, ít nhất ${MIN_IMAGE_PX} px.${got}` })
+    const problem = await imageProblem(file)
+    if (problem) {
+      toast.error('Ảnh chưa đạt', { description: problem })
       return
     }
     upload.mutate(file)
@@ -244,7 +243,7 @@ function PictureCard({ setId, picture: p, isReleased, onEdit, onDelete }: {
           <input
             ref={input}
             type="file"
-            accept={ACCEPTED_IMAGES}
+            accept={ACCEPTED_IMAGES.join(',')}
             className="hidden"
             aria-label={`Ảnh bức ${p.picture}`}
             onChange={(e) => {
@@ -268,30 +267,52 @@ function PictureCard({ setId, picture: p, isReleased, onEdit, onDelete }: {
   )
 }
 
-const defaultOrder = (pieces: number) => Array.from({ length: pieces }, (_, i) => i).join(', ')
+/** The picked file with a URL for previews, released when another file replaces it or the dialog closes. */
+function useLocalImage() {
+  const [local, setLocal] = useState<{ file: File; url: string } | null>(null)
+  useEffect(() => {
+    if (!local) return
+    return () => URL.revokeObjectURL(local.url)
+  }, [local])
+  const replace = (file: File) => setLocal({ file, url: URL.createObjectURL(file) })
+  return [local, replace] as const
+}
 
 function PictureDialog({ setId, picture, number, isReleased, onClose }: {
   setId: string; picture: PuzzlePicture | null; number: number; isReleased: boolean; onClose: () => void
 }) {
   const [pieces, setPieces] = useState(picture?.pieces ?? PIECE_COUNTS[0])
-  const [order, setOrder] = useState(picture ? picture.order.join(', ') : defaultOrder(PIECE_COUNTS[0]))
+  const [order, setOrder] = useState<number[]>(picture?.order ?? [])
   const [names, setNames] = useState<Names>(picture?.names ?? {})
+  const [local, setLocal] = useLocalImage()
+  const file = local?.file ?? null
+  const [imageError, setImageError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  const imageUrl = local?.url ?? picture?.imageUrl ?? null
   const save = useApiMutation({
-    mutationFn: () => putPicture(setId, number, { pieces, order: parseOrder(order) ?? [], names: trimNames(names) }),
+    mutationFn: async () => {
+      const saved = await putPicture(setId, number, { pieces, order, names: trimNames(names) })
+      return file ? uploadImage(setId, number, file) : saved
+    },
     invalidate: [PUZZLE_SETS_KEY],
     success: `Đã lưu bức ${number}`,
     silent: true,
     onSuccess: onClose,
   })
-  const problem = orderProblem(parseOrder(order), pieces)
+  const problem = orderProblem(order, pieces)
   const missing = LANGUAGES.length - namedCount(names)
+
+  async function pick(next: File) {
+    const wrong = await imageProblem(next)
+    setImageError(wrong)
+    if (!wrong) setLocal(next)
+  }
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-3xl">
         <form
-          className="grid gap-4"
+          className="grid gap-5"
           noValidate
           onSubmit={(e) => {
             e.preventDefault()
@@ -308,38 +329,50 @@ function PictureDialog({ setId, picture, number, isReleased, onClose }: {
           <DialogHeader>
             <DialogTitle>{picture ? `Sửa bức ${number}` : `Thêm bức ${number}`}</DialogTitle>
             <DialogDescription>
-              {isReleased ? 'Bộ đã ra mắt: chỉ sửa được tên.' : 'Mảnh đánh số từ 0, trái sang phải, trên xuống dưới, theo khuôn cắt trong app.'}
+              {isReleased ? 'Bộ đã ra mắt: chỉ sửa được tên và ảnh.' : `Ảnh vuông JPEG hoặc PNG, ít nhất ${MIN_IMAGE_PX} px, tải lên khi bấm Lưu.`}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
-            <div className="grid gap-1.5">
-              <Label htmlFor="pieces">Số mảnh</Label>
-              <AppSelect
-                id="pieces"
-                options={PIECE_COUNTS.map((n) => ({ value: String(n), label: `${n} mảnh` }))}
-                value={String(pieces)}
-                disabled={isReleased}
-                onChange={(value) => {
-                  const next = Number(value)
-                  setPieces(next)
-                  if (orderProblem(parseOrder(order), next)) setOrder(defaultOrder(next))
-                }}
-              />
+          <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
+            <div className="grid content-start gap-1.5">
+              <Label>Ảnh</Label>
+              <ImageDropzone previewUrl={imageUrl} label={`Ảnh bức ${number}`} onFile={(f) => void pick(f)} />
+              {imageError ? (
+                <p role="alert" className="text-xs text-destructive">{imageError}</p>
+              ) : file ? (
+                <p className="truncate text-xs text-muted-foreground" title={file.name}>Sẽ tải lên: {file.name}</p>
+              ) : null}
             </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="order">Thứ tự vào khay</Label>
-              <Input id="order" value={order} disabled={isReleased} aria-invalid={!!problem} onChange={(e) => setOrder(e.target.value)} />
-              <p className={problem ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
-                {problem ?? 'Viền và nền trước, phần đắt nhất của chủ thể ở cuối.'}
-              </p>
+            <div className="grid content-start gap-4">
+              <div className="grid max-w-40 gap-1.5">
+                <Label htmlFor="pieces">Số mảnh</Label>
+                <AppSelect
+                  id="pieces"
+                  options={PIECE_COUNTS.map((n) => ({ value: String(n), label: `${n} mảnh` }))}
+                  value={String(pieces)}
+                  disabled={isReleased}
+                  onChange={(value) => {
+                    const next = Number(value)
+                    if (next === pieces) return
+                    setPieces(next)
+                    setOrder([])
+                  }}
+                />
+              </div>
+              <fieldset className="grid gap-1.5">
+                <legend className="mb-1.5 text-sm font-medium">
+                  Thứ tự vào khay{' '}
+                  <span className={problem ? 'font-normal text-destructive' : 'font-normal text-muted-foreground'}>{problem ?? `(đủ ${pieces} mảnh)`}</span>
+                </legend>
+                <TrayOrderPicker pieces={pieces} order={order} imageUrl={imageUrl} disabled={isReleased} onChange={setOrder} />
+              </fieldset>
             </div>
           </div>
-          <fieldset className="grid gap-2">
+          <fieldset className="grid gap-2 sm:grid-cols-2 sm:gap-x-6">
             <legend className="mb-1 text-sm font-medium">
               Tên tranh {missing > 0 && <span className="font-normal text-muted-foreground">(còn thiếu {missing}; cần đủ để ra mắt)</span>}
             </legend>
             {LANGUAGES.map((l) => (
-              <div key={l.code} className="grid grid-cols-[9rem_1fr] items-center gap-2">
+              <div key={l.code} className="grid grid-cols-[8rem_1fr] items-center gap-2">
                 <Label htmlFor={`name-${l.code}`} className="text-muted-foreground">{l.label}</Label>
                 <Input
                   id={`name-${l.code}`}
@@ -354,7 +387,7 @@ function PictureDialog({ setId, picture, number, isReleased, onClose }: {
           {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Huỷ</Button>
-            <Button type="submit" disabled={!!problem || save.isPending}>Lưu</Button>
+            <Button type="submit" disabled={!!problem || save.isPending}>{save.isPending ? (file ? 'Đang tải ảnh…' : 'Đang lưu…') : 'Lưu'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

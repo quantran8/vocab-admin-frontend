@@ -42,7 +42,7 @@ Màn Báo lỗi nội dung (editor và admin) là hàng chờ báo cáo người
 
 ## Bộ tranh
 
-Màn Bộ tranh quản lý phần thưởng của thử thách ghép tranh, mỗi năm một bộ, thường 12 bức. Tạo bộ nháp, thêm từng bức (số mảnh 5/8/10/15, thứ tự mảnh vào khay, tên ở 11 ngôn ngữ), tải ảnh vuông JPEG hoặc PNG từ 2048 px lên R2, rồi chọn ngày ra mắt khi mục "Còn thiếu" đã trống. Bộ đã ra mắt chỉ sửa được tên và ảnh; khi người học đã chơi thì không đổi ngày hay rút về nháp được nữa. Luật đầy đủ ở `docs/daily-challenge.md` mục 6 của backend.
+Màn Bộ tranh quản lý phần thưởng của thử thách ghép tranh, mỗi năm một bộ, thường 12 bức. Tạo bộ nháp, thêm từng bức (ảnh kéo thả ngay trong form, số mảnh 5/8/10/15, thứ tự vào khay chọn bằng cách bấm lần lượt từng mảnh trên ảnh đã cắt theo khuôn của app, tên ở 11 ngôn ngữ); ảnh vuông JPEG hoặc PNG từ 2048 px, tải lên R2 khi lưu, rồi chọn ngày ra mắt khi mục "Còn thiếu" đã trống. Bộ đã ra mắt chỉ sửa được tên và ảnh; khi người học đã chơi thì không đổi ngày hay rút về nháp được nữa. Luật đầy đủ ở `docs/daily-challenge.md` mục 6 của backend.
 
 Quy tắc khoá và xoá nội dung nằm ở mục "Admin CRUD" trong `docs/DECISIONS.md` của backend.
 
