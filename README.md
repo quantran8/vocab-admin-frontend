@@ -40,6 +40,10 @@ IPA và audio thuộc về từng nghĩa (các nghĩa của cùng một từ có
 
 Màn Báo lỗi nội dung (editor và admin) là hàng chờ báo cáo người học gửi từ thẻ học, bài luyện và chi tiết từ. Lọc theo trạng thái, lý do và nguồn; "Người báo" đếm số người học khác nhau đang báo cùng nội dung, lý do và locale. Trang chi tiết đặt bản người học đã thấy cạnh bản đang dùng (có thể đã sửa sau đó, không dùng làm bằng chứng). Đóng báo cáo (Đã xử lý hoặc Bỏ qua) cần ghi chú; mọi lần chuyển trạng thái đều được lưu kèm người thao tác. Báo cáo không tự sửa nội dung và không chấm lại điểm: sửa qua màn Từ vựng hoặc Bài luyện rồi publish như bình thường. Quy tắc đầy đủ ở `docs/content-reports.md` của backend.
 
+## Bộ tranh
+
+Màn Bộ tranh quản lý phần thưởng của thử thách ghép tranh, mỗi năm một bộ, thường 12 bức. Tạo bộ nháp, thêm từng bức (số mảnh 5/8/10/15, thứ tự mảnh vào khay, tên ở 11 ngôn ngữ), tải ảnh vuông JPEG hoặc PNG từ 2048 px lên R2, rồi chọn ngày ra mắt khi mục "Còn thiếu" đã trống. Bộ đã ra mắt chỉ sửa được tên và ảnh; khi người học đã chơi thì không đổi ngày hay rút về nháp được nữa. Luật đầy đủ ở `docs/daily-challenge.md` mục 6 của backend.
+
 Quy tắc khoá và xoá nội dung nằm ở mục "Admin CRUD" trong `docs/DECISIONS.md` của backend.
 
 ## Deploy

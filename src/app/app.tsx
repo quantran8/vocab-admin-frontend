@@ -8,6 +8,7 @@ import { LoginPage } from '@/features/auth/login-page'
 import { isContentRole, isFullAdmin, useSession, useSessionRestore } from '@/features/auth/use-session'
 import { CatalogPage, CollectionPage, TopicPage } from '@/features/catalog/catalog-pages'
 import { ItemDetailPage, ItemNewPage, ItemsPage } from '@/features/practice-items/practice-item-pages'
+import { PuzzleSetPage, PuzzleSetsPage } from '@/features/puzzle/puzzle-pages'
 import { UsersPage } from '@/features/users/users-page'
 import { WordDetailPage } from '@/features/words/word-detail-page'
 import { WordNewPage } from '@/features/words/word-new-page'
@@ -39,6 +40,8 @@ const router = createBrowserRouter(
         { path: 'catalog', element: <CatalogPage /> },
         { path: 'catalog/collections/:id', element: <CollectionPage /> },
         { path: 'catalog/topics/:id', element: <TopicPage /> },
+        { path: 'puzzle-sets', element: <PuzzleSetsPage /> },
+        { path: 'puzzle-sets/:id', element: <PuzzleSetPage /> },
         { path: 'users', element: <FullAdminRoute /> },
         { path: '*', element: <Navigate to="/words" replace /> },
       ],
