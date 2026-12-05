@@ -1,4 +1,4 @@
-import { AudioLines, BookOpen, Dumbbell, Flag, FolderTree, LogOut, Sparkles, Users } from 'lucide-react'
+import { AudioLines, BookOpen, Dumbbell, FolderTree,Flag, LogOut, Puzzle, Sparkles, Users } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import {
@@ -15,6 +15,7 @@ const NAV = [
   { to: '/audio', label: 'Âm thanh', icon: AudioLines },
   { to: '/practice-items', label: 'Bài luyện', icon: Dumbbell },
   { to: '/catalog', label: 'Catalog', icon: FolderTree },
+  { to: '/puzzle-sets', label: 'Bộ tranh', icon: Puzzle },
 ]
 
 export function AppLayout() {
