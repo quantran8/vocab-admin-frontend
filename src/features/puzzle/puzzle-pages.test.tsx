@@ -14,7 +14,7 @@ const server = setupServer()
 const allNames = Object.fromEntries(LANGUAGES.map((l) => [l.code, `Tên ${l.code}`]))
 const picture = (n: number, over = {}) => ({ picture: n, pieces: 5, order: [3, 2, 4, 0, 1], imageUrl: `https://cdn.test/${n}.png`, names: allNames, ...over })
 const set = (over: Partial<PuzzleSet> = {}): PuzzleSet => ({
-  id: '2027', releasedOn: null, inUse: false, pieceCount: 10, pictures: [picture(1), picture(2, { imageUrl: null, names: { vi: 'Cá voi' } })],
+  id: '2027', releasedOn: null, inUse: false, learners: 0, pieceCount: 10, pictures: [picture(1), picture(2, { imageUrl: null, names: { vi: 'Cá voi' } })],
   problems: ['picture 2: no image'], ...over,
 })
 
@@ -57,13 +57,15 @@ describe('puzzle sets', () => {
 
   it('lists sets with their status and what is missing', async () => {
     server.use(http.get(`${BASE}/admin/puzzle-sets`, () => HttpResponse.json({
-      sets: [set(), set({ id: '2026', releasedOn: '2026-01-01', inUse: true, problems: [] })],
+      sets: [set(), set({ id: '2026', releasedOn: '2026-01-01', inUse: true, learners: 3, problems: [] })],
     })))
     renderAt('/puzzle-sets')
     const draft = (await screen.findByRole('link', { name: '2027' })).closest('tr')!
     expect(draft).toHaveTextContent('Nháp')
     expect(draft).toHaveTextContent('1 mục')
-    expect(screen.getByRole('link', { name: '2026' }).closest('tr')).toHaveTextContent('Đã ra mắt')
+    const released = screen.getByRole('link', { name: '2026' }).closest('tr')!
+    expect(released).toHaveTextContent('Đã ra mắt')
+    expect(released).toHaveTextContent('3')
   })
 
   it('creates a set and opens it', async () => {

@@ -28,6 +28,8 @@ export interface PuzzleSet {
   releasedOn: string | null
   /** A learner has a turn or a piece in it: the release can no longer move. */
   inUse: boolean
+  /** Learners with a turn or a piece in the set. */
+  learners: number
   pieceCount: number
   pictures: PuzzlePicture[]
   /** What still stops the release; empty when it can be released. */

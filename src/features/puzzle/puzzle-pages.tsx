@@ -50,7 +50,7 @@ export function PuzzleSetsPage() {
       header: 'Còn thiếu',
       cell: (s) => (s.problems.length === 0 ? <span className="text-muted-foreground">—</span> : <span className="tabular-nums text-destructive">{s.problems.length} mục</span>),
     },
-    { id: 'inUse', header: 'Người học đang chơi', cell: (s) => (s.inUse ? 'Có' : '—') },
+    { id: 'learners', header: 'Số người học', cell: (s) => <span className="tabular-nums">{s.learners}</span> },
   ]
   return (
     <>
@@ -104,7 +104,7 @@ export function PuzzleSetPage() {
     <>
       <PageHeader
         title={<span className="flex items-center gap-3">Bộ {set.id} <ReleaseBadge set={set} /></span>}
-        description={`${set.pictures.length} bức · ${set.pieceCount} mảnh${set.inUse ? ' · người học đang chơi bộ này' : ''}`}
+        description={`${set.pictures.length} bức · ${set.pieceCount} mảnh${set.learners > 0 ? ` · ${set.learners} người học đang chơi bộ này` : ''}`}
         back="/puzzle-sets"
         actions={
           <>
