@@ -1,5 +1,6 @@
 import { useMemo, type MouseEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table'
 import { cn } from '@/lib/utils'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -9,6 +10,12 @@ export interface Column<T> {
   id: string
   header: string
   cell: (row: T) => ReactNode
+  sortable?: boolean
+}
+
+export interface Sort {
+  id: string
+  desc: boolean
 }
 
 const features = tableFeatures({})
@@ -20,11 +27,14 @@ interface DataTableProps<T> {
   empty?: string
   /** Makes the whole row open this page; links and controls inside the row keep their own click. */
   rowHref?: (row: T) => string
+  /** Sorting is done by the server; the table only shows it and reports header clicks. */
+  sort?: Sort
+  onSort?: (id: string) => void
 }
 
 const INTERACTIVE = 'a, button, input, select, textarea, label, [role="button"], [role="combobox"], [role="checkbox"]'
 
-export function DataTable<T extends object>({ columns, rows, rowKey, empty = 'Chưa có dữ liệu.', rowHref }: DataTableProps<T>) {
+export function DataTable<T extends object>({ columns, rows, rowKey, empty = 'Chưa có dữ liệu.', rowHref, sort, onSort }: DataTableProps<T>) {
   const navigate = useNavigate()
   const defs = useMemo(() => {
     const helper = createColumnHelper<typeof features, T>()
@@ -49,9 +59,21 @@ export function DataTable<T extends object>({ columns, rows, rowKey, empty = 'Ch
         <TableHeader>
           {table.getHeaderGroups().map((group) => (
             <TableRow key={group.id}>
-              {group.headers.map((header) => (
-                <TableHead key={header.id}><table.FlexRender header={header} /></TableHead>
-              ))}
+              {group.headers.map((header) => {
+                if (!onSort || !columns.find((column) => column.id === header.column.id)?.sortable) {
+                  return <TableHead key={header.id}><table.FlexRender header={header} /></TableHead>
+                }
+                const active = sort?.id === header.column.id
+                const Icon = !active ? ArrowUpDown : sort.desc ? ArrowDown : ArrowUp
+                return (
+                  <TableHead key={header.id} aria-sort={!active ? undefined : sort.desc ? 'descending' : 'ascending'}>
+                    <button type="button" className="flex cursor-pointer items-center gap-1" onClick={() => onSort(header.column.id)}>
+                      <table.FlexRender header={header} />
+                      <Icon className={cn('size-3.5', !active && 'text-muted-foreground')} />
+                    </button>
+                  </TableHead>
+                )
+              })}
             </TableRow>
           ))}
         </TableHeader>
