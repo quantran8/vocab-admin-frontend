@@ -86,7 +86,7 @@ export function MeaningLocaleEditor({ meaning, locale, wordKey }: { meaning: Mea
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid gap-1.5">
           <Label htmlFor={`${meaning.id}-${locale}-text`}>Nghĩa</Label>
-          <Input id={`${meaning.id}-${locale}-text`} value={meaningText} onChange={(event) => setMeaningText(event.target.value)} />
+          <Input dir="auto" id={`${meaning.id}-${locale}-text`} value={meaningText} onChange={(event) => setMeaningText(event.target.value)} />
         </div>
         <div className="grid gap-1.5">
           <Label>Trạng thái biên tập</Label>
@@ -94,7 +94,7 @@ export function MeaningLocaleEditor({ meaning, locale, wordKey }: { meaning: Mea
         </div>
         <div className="grid gap-1.5 sm:col-span-2">
           <Label htmlFor={`${meaning.id}-${locale}-def`}>Định nghĩa</Label>
-          <Textarea id={`${meaning.id}-${locale}-def`} rows={2} value={definitionText} onChange={(event) => setDefinitionText(event.target.value)} />
+          <Textarea dir="auto" id={`${meaning.id}-${locale}-def`} rows={2} value={definitionText} onChange={(event) => setDefinitionText(event.target.value)} />
         </div>
       </div>
       {meaning.examples.length > 0 && (
@@ -104,6 +104,7 @@ export function MeaningLocaleEditor({ meaning, locale, wordKey }: { meaning: Mea
             <div key={example.id} className="grid gap-1">
               <p className="text-sm text-muted-foreground">{example.sourceText} <span className="text-xs">(tô sáng: {highlightedText(example)})</span></p>
               <Input
+                dir="auto"
                 aria-label={`Bản dịch của: ${example.sourceText}`}
                 value={translations[example.id] ?? ''}
                 onChange={(event) => setTranslations((all) => ({ ...all, [example.id]: event.target.value }))}

@@ -13,7 +13,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Separator } from '@/components/ui/separator'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { LocaleTabsList } from '@/components/locale-tabs-list'
+import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { api } from '@/lib/api'
 import { formatDate } from '@/lib/labels'
 import { useApiMutation } from '@/lib/query'
@@ -342,9 +343,7 @@ function MeaningCard({ meaning, index, wordKey, sharedSound }: { meaning: Meanin
       <ExamplesSection meaning={meaning} wordKey={wordKey} />
       <Separator />
       <Tabs defaultValue={meta.locales[0] ?? 'vi-VN'}>
-        <TabsList>
-          {meta.locales.map((locale) => <TabsTrigger key={locale} value={locale}>{locale}</TabsTrigger>)}
-        </TabsList>
+        <LocaleTabsList />
         {meta.locales.map((locale) => (
           <TabsContent key={locale} value={locale} className="pt-3">
             <MeaningLocaleEditor meaning={meaning} locale={locale} wordKey={wordKey} />

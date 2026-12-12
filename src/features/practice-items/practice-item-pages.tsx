@@ -13,7 +13,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { LocaleTabsList } from '@/components/locale-tabs-list'
+import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
 import { describeError } from '@/lib/errors'
@@ -348,7 +349,7 @@ export function ItemDetailPage() {
           <CardHeader><CardTitle>Locale</CardTitle></CardHeader>
           <CardContent>
             <Tabs defaultValue={meta.locales[0] ?? 'vi-VN'}>
-              <TabsList>{meta.locales.map((locale) => <TabsTrigger key={locale} value={locale}>{locale}</TabsTrigger>)}</TabsList>
+              <LocaleTabsList />
               {meta.locales.map((locale) => (
                 <TabsContent key={locale} value={locale} className="pt-3">
                   <ItemLocaleEditor
